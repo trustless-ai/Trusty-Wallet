@@ -76,8 +76,9 @@ The foundation of each Pod, supporting post-quantum signatures, migration of exi
 
 **Example Units**
 
-- Post-quantum signature schemes such as ML-DSA and SLH-DSA.
-- Legacy asset migration and key binding (ERC-8373).
+- Post-quantum signature schemes such as ML-DSA, SLH-DSA, leanSPHINCS, E-SHRINCS, and Chained WOTS ([ERC-8553](https://github.com/ethereum/ERCs/pull/2347)).
+- Post-quantum smart accounts ([ERC-8801](https://github.com/ethereum/ERCs/pull/2308)) and dual-key asset vaults.
+- Legacy asset migration, post-quantum key binding ([ERC-8373](https://eips.ethereum.org/EIPS/eip-8373)), and signing authority retirement.
 - Asset standards such as ERC-20, ERC-721, ERC-1155, and ERC-8378.
 - Recovery, multisig, session keys, and spending policies.
 
@@ -89,6 +90,7 @@ A collection of recomputation utilities, safety evaluation suites, and ERC-based
 
 - Transaction decoding and simulation.
 - Token approval and permission analysis.
+- Post-quantum account inspection, migration verification, and permission auditing.
 - Security evaluation and risk detection.
 - [Recompute Kit](https://github.com/trustless-ai/recompute-kit) integrations.
 - Recomputable Verification Receipts (ERC-8404).
