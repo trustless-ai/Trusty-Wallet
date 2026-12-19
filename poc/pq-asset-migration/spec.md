@@ -1,0 +1,47 @@
+# PQ Asset Migration Pod
+
+**Draft v0.1 · Request for comments**
+
+Can Alice move her assets from a legacy account into a Pod that only her post-quantum (PQ) key controls, even if someone later obtains her old key?
+
+This draft defines one migration scenario for the [blind exercise](README.md). Implementations can use different factories, account contracts and signature verifiers. They share the same starting conditions, authorization rules and observable outcomes.
+
+## Starting conditions
+
+Alice controls a legacy EOA at address A and a separate PQ key K. Her ECDSA key is still trusted during setup. The exercise assumes a single EVM test chain. A and the destination Pod B are distinct addresses on that chain.
+
+For a minimal reproducible case, give A 100 units of a standard, fee-free test ERC-20 and grant a test spender S an allowance of 20 units from A. Record the token address, decimals and raw amounts. Pay gas separately. Before starting, agree on the asset inventory and permission policy. Completeness covers only that inventory.
+
+## Migration flow
+
+1. **Bind the key.** Anchor an [ERC-8373](https://eips.ethereum.org/EIPS/eip-8373) binding between A's signing identity and K. Record how the classical key maps to A. Pin the ERC revision, binding profile, anchor and verification policy. Verify proof of possession and resolve the applicable binding before provisioning B. Stop if the binding is ambiguous, invalid or cannot be established.
+2. **Enable smart account behavior at A.** Alice authorizes an [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702) delegation to wallet code. A keeps its address and its original ECDSA authority. Record the delegation target and code hash.
+3. **Create the child Pod.** Through A, call a factory that deploys and initializes B atomically. B must use the same K identified in step 1 as its sole signing authority. Before funding B, independently compare the installed key and deployed logic with the intended configuration. Neither A nor the factory gets continuing control. A later change to A's delegation or binding alone must never change B's authority.
+4. **Move the assets.** Transfer the declared inventory from A to B. Record transaction receipts and balance changes. Mark a partial transfer as incomplete. Before retrying, reconcile the remaining amount against the original inventory.
+5. **Freeze the observation point.** Record a finalized block T by chain ID, block number and block hash after migration. Use a local snapshot for a development chain. Run each follow-up action on a fresh fork or copy of T so that one test cannot change another's result.
+
+ERC-8373 supplies evidence about the signing identity. B's account code enforces transaction authorization. A may still originate ECDSA transactions. The security claim concerns control of B and the migrated assets.
+
+## What must hold at T?
+
+| Question | Expected behavior of a conforming Pod |
+| --- | --- |
+| Did the assets move? | A holds 0 and B holds 100 test tokens. Reconcile both balances with the transfer receipt and the starting inventory. |
+| Does K work? | A valid K-authorized payment of 1 token from B to a test recipient succeeds on a fork. Record signature validation and the actual balance change separately. |
+| What can A still do? | The legacy key alone cannot spend from B, replace K, install a module, upgrade B or regain control through recovery. Check delegated and administrative paths as well as ordinary payments. |
+| What survived? | S may retain its 20-token allowance **from A**. Its allowance from B must be zero and it cannot spend B's tokens. Report the residual exposure if A is funded again. |
+| What does the binding prove? | Report the ERC-8373 result at T separately from B's effective control. A binding record alone cannot establish recovery safety. |
+
+For extra permissions, declare **keep**, **revoke** or **require fresh authorization** for each before testing. Distinguish existing approvals, outstanding signed permits and new authorizations the legacy key can issue. Record whether a permit is executable at T separately from when it was signed. Signing time can be unknown.
+
+A rejected payment establishes only that one path failed. Document which recovery, upgrade, delegation and module paths were inspected. Missing evidence for a control path leaves the broader claim unverifiable.
+
+## Signature scope
+
+The account verifier may be a mock for the first run. Label the binding and account verifier separately as real or simulated. A mock can test key selection and authorization flow. Mark any cryptographic claim dependent on a mock as **UNVERIFIABLE**. Report real PQ verification costs only when measured.
+
+## Open questions for reviewers
+
+- Which ERC-8373 revision, profile, anchor evidence and cutoff policy should both teams use? How should an independent verifier reproduce the mapping from A to K and from K to B's installed verifier?
+- Which recovery classes can ERC-8373 cover, and which checks require separate wallet evidence?
+- Should we include an outstanding permit in the shared fixture or keep it as a follow-up case?
