@@ -40,6 +40,27 @@ A rejected payment establishes only that one path failed. Document which recover
 
 The account verifier may be a mock for the first run. Label the binding and account verifier separately as real or simulated. A mock can test key selection and authorization flow. Mark any cryptographic claim dependent on a mock as **UNVERIFIABLE**. Report real PQ verification costs only when measured.
 
+## Proposed controls for the first round
+
+### Which key did B install?
+
+Include a checkpoint **P** in the evidence bundle after step 3 and before the first transfer to B. Provide a snapshot or enough data to replay that exact transaction boundary. At P, match the algorithm and public key from step 1 against B's active verifier code and configuration. If B stores a key commitment, specify how to recompute it.
+
+Read B's configuration again at T. If A's binding rotates from K1 to K2 between P and T and B authorizes no change, B should still use K1. If the evidence at P is inconclusive, report **UNVERIFIABLE** for the installation claim. Assess current control at T separately.
+
+### When does an outstanding permit expire?
+
+For this control, use a fee-free [ERC-2612](https://eips.ethereum.org/EIPS/eip-2612#specification) token. At T, S has an allowance of 20 from A and zero from B. Use one valid, unsubmitted permit from A granting S 7 tokens, with nonce `n = nonces(A)` and a deadline D later than T's block timestamp.
+
+Use the same signed permit on two fresh local copies of T with controlled block timestamps in Unix seconds. Submit it once per copy and compare the resulting states at D+1 with no other token activity.
+
+| First submission | Call result | allowance(A, S) at D+1 | nonces(A) at D+1 | allowance(B, S) at D+1 |
+| --- | --- | --- | --- | --- |
+| At D | Succeeds and emits `Approval(A, S, 7)` | 7 | n+1 | 0 |
+| At D+1 | Reverts | 20 | n | 0 |
+
+The deadline limits when the permit can be used. An allowance already granted at D persists at D+1. Evaluate executability at T using T's own timestamp and state. Without independent evidence, report the signing time as **UNVERIFIABLE**.
+
 ## Open questions for reviewers
 
 - Which ERC-8373 revision, profile, anchor evidence and cutoff policy should both teams use? How should an independent verifier reproduce the mapping from A to K and from K to B's installed verifier?
