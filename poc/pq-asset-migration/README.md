@@ -4,7 +4,7 @@ Alice migrates 100 tokens from A into her PQ-protected Pod B. Months later she r
 
 This is the shared scenario for our [Pod specification](spec.md). Teams independently implement the full flow, from ERC-8373 binding and EIP-7702 delegation through the factory deployment of B to the later claim. A uses the original allowance after checking the binding and a fresh PQ authorization. B receives the tokens.
 
-The blind exercise covers both checkpoints. At T, verify the migration and remaining permissions. At R, verify the binding, A's authority to act and the resulting transfer. Repeat with missing or mismatched binding evidence. Label any simulated protocol transition or mock signature verification explicitly.
+The shared timeline is **P < T < C < R**. At P, check the binding and installed key. At T, verify the migration and remaining permissions. C is the shared ERC-8373 cutoff. At R, verify the binding, A's authority to act and the resulting transfer. Repeat with missing or mismatched binding evidence. Label any simulated protocol transition or mock signature verification explicitly.
 
 ## How to participate
 
@@ -14,13 +14,15 @@ The blind exercise covers both checkpoints. At T, verify the migration and remai
 
 ## First round
 
-1. **Agree on the rules.** Review the [draft](spec.md) together. Freeze its commit, the asset inventory, permission policy, questions and evidence requirements before building cases.
+1. **Agree on the rules.** Review the [draft](spec.md) together. Follow the [round 1 verification rules](spec.md#round-1-verification-rules). Freeze the exact cutoff timestamp, finality rule, spec commit, the asset inventory, permission policy, questions and evidence requirements before building cases.
 2. **Commit the answer keys.** Each builder privately saves expected results with a fresh random nonce. Publish the SHA-256 digest of the exact file bytes before distributing the case. Keep the file and nonce private until reveal.
 3. **Share the cases.** Give each verifier the same evidence for each case, without labels that reveal expected outcomes. Include a case ID, chain and snapshot references, deployment addresses, code or bytecode, starting and final state, transactions, binding evidence, verifier mode and replay instructions. Pin the evidence bundle by digest. A private product codebase is unnecessary if the test case can be checked independently.
 4. **Commit independent findings.** Each verifier records the case ID, evidence digest, checkpoints P, T and R as applicable, checks, verdicts, supporting observations, tool versions and reproduction steps. Add a fresh private nonce and publish only the SHA-256 digest of the exact findings file. OpenTimestamps can provide an additional timestamp. Wait for every participating verifier to commit before revealing any answers.
 5. **Reveal and rerun.** Publish the original files including their nonces, check the digests, then compare and reproduce findings per claim. Record disagreements, missing evidence and ambiguous requirements as feedback on the spec.
 
 ## Reporting results
+
+Report the [second genesis control](spec.md#second-genesis-known-answer-control) separately. Its expected verdict is public, so it counts as independent reproduction only. Keep the answer keys for blind cases private until reveal.
 
 Use one verdict per claim. **VERIFIED** means the evidence establishes the claim within the stated scope. **REFUTED** means there is a reproducible counterexample. **UNVERIFIABLE** means the available evidence cannot settle it.
 
