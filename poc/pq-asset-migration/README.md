@@ -1,8 +1,10 @@
 # POC · PQ Asset Migration Pod
 
-We want to test one [Pod specification](spec.md) through independent implementations and a blind verification exercise. Can different teams agree on what moved, who still has control, and which permissions survived?
+Alice migrates 100 tokens from A into her PQ-protected Pod B. Months later she remembers that Bob had also approved A to spend 100 of his tokens. A can no longer originate ECDSA transactions. Can Alice still collect those tokens into B?
 
-The first scenario follows a legacy EOA through ERC-8373 key binding and EIP-7702 delegation into a newly created child Pod. Each team can choose its own implementation. Same-address recovery could be a useful comparison in a later exercise because its balance and allowance checks differ.
+This is the shared scenario for our [Pod specification](spec.md). Teams independently implement the full flow, from ERC-8373 binding and EIP-7702 delegation through the factory deployment of B to the later claim. A uses the original allowance after checking the binding and a fresh PQ authorization. B receives the tokens.
+
+The blind exercise covers both checkpoints. At T, verify the migration and remaining permissions. At R, verify the binding, A's authority to act and the resulting transfer. Repeat with missing or mismatched binding evidence. Label any simulated protocol transition or mock signature verification explicitly.
 
 ## How to participate
 
@@ -15,7 +17,7 @@ The first scenario follows a legacy EOA through ERC-8373 key binding and EIP-770
 1. **Agree on the rules.** Review the [draft](spec.md) together. Freeze its commit, the asset inventory, permission policy, questions and evidence requirements before building cases.
 2. **Commit the answer keys.** Each builder privately saves expected results with a fresh random nonce. Publish the SHA-256 digest of the exact file bytes before distributing the case. Keep the file and nonce private until reveal.
 3. **Share the cases.** Give each verifier the same evidence for each case, without labels that reveal expected outcomes. Include a case ID, chain and snapshot references, deployment addresses, code or bytecode, starting and final state, transactions, binding evidence, verifier mode and replay instructions. Pin the evidence bundle by digest. A private product codebase is unnecessary if the test case can be checked independently.
-4. **Commit independent findings.** Each verifier records the case ID, evidence digest, block T, checks, verdicts, supporting observations, tool versions and reproduction steps. Add a fresh private nonce and publish only the SHA-256 digest of the exact findings file. OpenTimestamps can provide an additional timestamp. Wait for every participating verifier to commit before revealing any answers.
+4. **Commit independent findings.** Each verifier records the case ID, evidence digest, checkpoints P, T and R as applicable, checks, verdicts, supporting observations, tool versions and reproduction steps. Add a fresh private nonce and publish only the SHA-256 digest of the exact findings file. OpenTimestamps can provide an additional timestamp. Wait for every participating verifier to commit before revealing any answers.
 5. **Reveal and rerun.** Publish the original files including their nonces, check the digests, then compare and reproduce findings per claim. Record disagreements, missing evidence and ambiguous requirements as feedback on the spec.
 
 ## Reporting results

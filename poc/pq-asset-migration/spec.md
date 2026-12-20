@@ -2,7 +2,9 @@
 
 **Draft v0.1 · Request for comments**
 
-Can Alice move her assets from a legacy account into a Pod that only her post-quantum (PQ) key controls, even if someone later obtains her old key?
+Alice moves her known assets from account A to a post-quantum (PQ) Pod B. Months later, she remembers that Bob had approved A to spend 100 of his tokens. By then, A can no longer originate ECDSA transactions. Can Alice use the binding she established before migration and a fresh PQ signature to collect those tokens into B?
+
+The experiment ends when we can explain both why the later claim succeeds and why it fails without valid binding evidence. Only Alice's PQ key should control B throughout.
 
 This draft defines one migration scenario for the [blind exercise](README.md). Implementations can use different factories, account contracts and signature verifiers. They share the same starting conditions, authorization rules and observable outcomes.
 
@@ -10,7 +12,11 @@ This draft defines one migration scenario for the [blind exercise](README.md). I
 
 Alice controls a legacy EOA at address A and a separate PQ key K. Her ECDSA key is still trusted during setup. The exercise assumes a single EVM test chain. A and the destination Pod B are distinct addresses on that chain.
 
-For a minimal reproducible case, give A 100 units of a standard, fee-free test ERC-20 and grant a test spender S an allowance of 20 units from A. Record the token address, decimals and raw amounts. Pay gas separately. Before starting, agree on the asset inventory and permission policy. Completeness covers only that inventory.
+Use a standard fee-free test ERC-20. Record its address, decimals and raw amounts. Pay gas separately.
+
+- Alice holds 100 tokens at A. B starts empty. Only Alice's 100 tokens belong to the migration inventory.
+- Bob holds another 100 tokens at C. Before step 1, Bob calls `approve(A, 100)` in token units. He can revoke this allowance. Record it in the fixture but leave it unused during migration. B has no allowance from C.
+- Agree on the inventory and permission policy before the run. Completeness covers only the declared inventory. The test spender S appears only in the separate outgoing permission control below.
 
 ## Migration flow
 
@@ -20,7 +26,7 @@ For a minimal reproducible case, give A 100 units of a standard, fee-free test E
 4. **Move the assets.** Transfer the declared inventory from A to B. Record transaction receipts and balance changes. Mark a partial transfer as incomplete. Before retrying, reconcile the remaining amount against the original inventory.
 5. **Freeze the observation point.** Record a finalized block T by chain ID, block number and block hash after migration. Use a local snapshot for a development chain. Run each follow-up action on a fresh fork or copy of T so that one test cannot change another's result.
 
-ERC-8373 supplies evidence about the signing identity. B's account code enforces transaction authorization. A may still originate ECDSA transactions. The security claim concerns control of B and the migrated assets.
+ERC-8373 supplies evidence about the signing identity. B's account code enforces transaction authorization. At T, A may still originate ECDSA transactions. Step 6 changes that condition before the later claim. The security claim concerns control of B and the migrated assets.
 
 ## What must hold at T?
 
@@ -29,12 +35,31 @@ ERC-8373 supplies evidence about the signing identity. B's account code enforces
 | Did the assets move? | A holds 0 and B holds 100 test tokens. Reconcile both balances with the transfer receipt and the starting inventory. |
 | Does K work? | A valid K-authorized payment of 1 token from B to a test recipient succeeds on a fork. Record signature validation and the actual balance change separately. |
 | What can A still do? | The legacy key alone cannot spend from B, replace K, install a module, upgrade B or regain control through recovery. Check delegated and administrative paths as well as ordinary payments. |
-| What survived? | S may retain its 20-token allowance **from A**. Its allowance from B must be zero and it cannot spend B's tokens. Report the residual exposure if A is funded again. |
+| Did the incoming allowance survive? | C still holds 100 tokens. C has authorized A for 100 and B for zero. No part of C's balance moved during migration. |
 | What does the binding prove? | Report the ERC-8373 result at T separately from B's effective control. A binding record alone cannot establish recovery safety. |
 
 For extra permissions, declare **keep**, **revoke** or **require fresh authorization** for each before testing. Distinguish existing approvals, outstanding signed permits and new authorizations the legacy key can issue. Record whether a permit is executable at T separately from when it was signed. Signing time can be unknown.
 
 A rejected payment establishes only that one path failed. Document which recovery, upgrade, delegation and module paths were inspected. Missing evidence for a control path leaves the broader claim unverifiable.
+
+## Continue the migration flow · Claim the forgotten allowance
+
+6. **Disable legacy transaction origination.** Starting from a fresh copy of T, transition A to claim-capable code at its original address with ECDSA transaction origination disabled. For example, on a development chain implementing [EIP-8298](https://eips.ethereum.org/EIPS/eip-8298), install that code at A and wait for it to take effect. Record the resulting code and state. EIP-7702 delegation alone leaves the old key active. If this transition is simulated, label it and report protocol-level retirement as **UNVERIFIABLE**.
+
+7. **Freeze the later claim state R.** Record the pre-claim state and keep K unchanged and valid for the baseline case. C still holds 100 tokens, `allowance(C, A) = 100` and `allowance(C, B) = 0`.
+
+8. **Authorize the claim.** Alice uses K to sign a fresh claim identifying the chain, A, C, token, amount, destination B, nonce and expiry. A relayer can submit it without an ECDSA transaction from A.
+9. **Check the binding and authorization.** A's claim logic verifies the pre-migration ERC-8373 binding evidence under the pinned policy, including applicable changes through R. It checks the resolved key against B's installed key, the intended destination and the fresh authorization. Document how A authenticates the evidence and which checks run on-chain. The public binding alone grants no spending permission.
+10. **Settle the claim.** A consumes the claim nonce and calls the token's `transferFrom(C, B, 100)` in token units. The token sees A as spender. Record the receipt, balances and allowances. B receives the tokens directly.
+
+## What must hold at R and after settlement?
+
+Report one verdict per claim, using fresh copies of R for the controls. Include the evidence for A's code transition, the signed claim, the receipt and pre- and post-claim state.
+
+- At R, K is the accepted key for statements by A under the pinned ERC-8373 policy. Report this separately from whether A enforces that result.
+- The authorized claim reduces C's balance and its allowance to A by 100, increases B's balance from 100 to 200 and leaves A's balance and C's allowance to B unchanged.
+- With the same valid K signature, missing or mismatched binding evidence prevents settlement. With valid binding evidence alone, settlement also fails.
+- A direct attempt by B to spend C's allowance fails. If C revokes the allowance before execution, a valid binding and claim cannot restore it.
 
 ## Signature scope
 
@@ -50,7 +75,7 @@ Read B's configuration again at T. If A's binding rotates from K1 to K2 between 
 
 ### When does an outstanding permit expire?
 
-For this control, use a fee-free [ERC-2612](https://eips.ethereum.org/EIPS/eip-2612#specification) token. At T, S has an allowance of 20 from A and zero from B. Use one valid, unsubmitted permit from A granting S 7 tokens, with nonce `n = nonces(A)` and a deadline D later than T's block timestamp.
+For this control only, have A approve a separate test spender S for 20 tokens before migration. Run the control on isolated copies of T, independently of the later claim from C. Report the exposure if A is funded again. Use a fee-free [ERC-2612](https://eips.ethereum.org/EIPS/eip-2612#specification) token. At T, S has an allowance of 20 from A and zero from B. Use one valid, unsubmitted permit from A granting S 7 tokens, with nonce `n = nonces(A)` and a deadline D later than T's block timestamp.
 
 Use the same signed permit on two fresh local copies of T with controlled block timestamps in Unix seconds. Submit it once per copy and compare the resulting states at D+1 with no other token activity.
 
@@ -61,36 +86,16 @@ Use the same signed permit on two fresh local copies of T with controlled block 
 
 The deadline limits when the permit can be used. An allowance already granted at D persists at D+1. Evaluate executability at T using T's own timestamp and state. Without independent evidence, report the signing time as **UNVERIFIABLE**.
 
-### Can Alice use a forgotten allowance after migration?
-
-**Proposed additional case · Post-migration entitlement recovery**
-
-Months after moving her assets to B, Alice remembers that Bob (C) had authorized A to spend 100 tokens. Can she still collect them into B without using A's old ECDSA key? This case tests whether the ERC-8373 binding established before migration actually informs a later authorization decision.
-
-**Before migration.** On a separate fixture, give C 100 test tokens and have C call `approve(A, 100)` in token units. This is an allowance **from C to A**, distinct from the existing allowance from A to S. The tokens still belong to C, who can revoke the allowance. Exclude them from A's migration inventory. Run steps 1–5 without using or transferring this allowance.
-
-**After migration.** Starting from a fresh copy of T, transition A to claim-capable code at its original address with ECDSA transaction origination disabled. For example, on a development chain implementing [EIP-8298](https://eips.ethereum.org/EIPS/eip-8298), install that code at A and wait for it to take effect. Record the resulting code and state. EIP-7702 delegation alone leaves the old key active. If this transition is simulated, label it and report protocol-level retirement as **UNVERIFIABLE**.
-
-**At a later checkpoint R**, record the pre-claim state and keep K unchanged and valid for the baseline case. C still holds 100 tokens, `allowance(C, A) = 100` and `allowance(C, B) = 0`.
-
-1. Alice uses K to sign a fresh claim identifying the chain, A, C, token, amount, destination B, nonce and expiry. A relayer can submit it without an ECDSA transaction from A.
-2. A's claim logic verifies the pre-migration ERC-8373 binding evidence under the pinned policy, including applicable changes through R. It checks the resolved key against B's installed key, the intended destination and the fresh authorization. Document how A authenticates the evidence and which checks run on-chain. The public binding alone grants no spending permission.
-3. A consumes the claim nonce and calls the token's `transferFrom(C, B, 100)` in token units. The token sees A as spender. Record the receipt, balances and allowances. B receives the tokens directly.
-
-**Independent checks.** Report one verdict per claim, using fresh copies of R for the controls.
-
-- The pre-migration binding establishes K for A under the agreed policy at R. Report this separately from whether A enforces that result.
-- The authorized claim reduces C's balance and its allowance to A by 100, increases B's balance by 100 and leaves A's balance and C's allowance to B unchanged.
-- With the same valid K signature, missing or mismatched binding evidence prevents settlement. With valid binding evidence alone, settlement also fails.
-- A direct attempt by B to spend C's allowance fails. If C revokes the allowance before execution, a valid binding and claim cannot restore it.
-
 ## Open questions for reviewers
 
+- How should A authenticate the ERC-8373 result at R before executing the claim? Which evidence should the independent verifier replay, and what trust assumptions does each implementation introduce?
+
 - Which ERC-8373 revision, profile, anchor evidence and cutoff policy should both teams use? How should an independent verifier reproduce the mapping from A to K and from K to B's installed verifier?
+  - For the later claim, apply the same as-of rules at R and report the result separately from T.
   - *Proposed (babyblueviper1):* pin ERC-8373 at ethereum/ERCs `6c3989e3` (#2361 merged), profile `pq_key_binding.v2`, decided **as of T**: only bindings and revocations anchored at or before T count (`cutoff_enforce.as_of()` in `assets/erc-8373`). Anchor evidence = the anchoring transaction's position `(chainId, blockNumber, transactionIndex, logIndex)` plus its receipt. Signatures per `check_signatures.mjs`: FIPS 204/205 pure mode, empty context, message recomputed from the statement, key resolved from the authenticated bindings, never taken from the envelope. A verifier reproduces A to K from the binding chain with those two checkers; K to B's installed verifier is not something 8373 says, so it needs B's code or bytecode at T plus a K-signed test operation (the "Does K work?" row).
   - *Addition (Echo-Merlini, for the ERC-8373 authors):* at this revision the `algorithm` field admits ML-DSA-44/65/87 and the twelve SLH-DSA parameter sets, but the conformance vectors cover ML-DSA-65 and SLH-DSA-SHA2-192s only, so round-1 builds should use one of those two. leanSPHINCS needs ethereum/ERCs#2379 and a later pin. For checkpoint P, the ERC's *Relation to EIP-8298* already states the check: if the migration records a commitment to the PQ key, a verifier compares it with the genesis binding's `pq_pubkey`.
 - Which recovery classes can ERC-8373 cover, and which checks require separate wallet evidence?
   - *Proposed (babyblueviper1):* 8373 decides which key a verifier accepts for signed statements at T, including rotation, revocation and terminal (retired) records; since #2361 a stolen classical key alone cannot retire an identity. It says nothing about account-level recovery: guardians, modules, 7702 re-delegation or upgrade paths in B are wallet evidence, checked against B's code at T.
   - *Addition (Echo-Merlini, for the ERC-8373 authors):* in this POC A is a plain EOA, so the binding's subject names no registry and terminal records do not apply: its terminal history is empty by construction (*Where terminal records are anchored*). What limits the legacy key here is rotation and revocation. A rotation is signed by the predecessor's PQ key and a revocation by the revoked binding's PQ key (*Signature verification*, role table), so the ECDSA key alone can neither rotate nor revoke A's binding. A second genesis for A, anchored with the legacy key and a different PQ key, is refused once A has a tip (*Succession of ownership*; *Successor admission*, step 3, the chain rule applied at admission). Suggested attacker control: that second genesis, expected REFUTED by an 8373 verifier at T, with B's authority unchanged.
-- Should we include an outstanding permit in the shared fixture or keep it as a follow-up case?
+- Should all teams run the outgoing permit control alongside the incoming allowance scenario, or keep it as a follow-up?
   - *Proposed (babyblueviper1):* include one outstanding ERC-2612 permit in the shared fixture, not a follow-up case. It is the cleanest shared instance of the rule this draft already states ("Record whether a permit is executable at T separately from when it was signed. Signing time can be unknown") and it is exactly the (2)/(3) boundary from today's damon thread (Merlini): a permit carries a nonce and deadline but no authenticated signing timestamp, so an unanchored permit's signing time is UNVERIFIABLE by construction, the same non-retroactivity posture `as_of()` already applies to bindings in `assets/erc-8373`. Report executability-at-T and signing-time-UNVERIFIABLE as two separate rows per the table above, never collapsed into one verdict. Pavlo's boundary case (block timestamp == deadline, still valid) attaches as a sub-case on the same fixture rather than a second one. Whether S's policy table (keep/revoke/require fresh authorization) invalidates the permit by deadline or nonce is a wallet-policy choice the fixture records, not something the observation needs to assume.
