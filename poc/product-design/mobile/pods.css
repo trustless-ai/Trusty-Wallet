@@ -1,0 +1,824 @@
+.deck {
+  --tone: #ffba78;
+  --faint: #d6dff0;
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: max(19px, env(safe-area-inset-top)) 5.6%
+    max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background: linear-gradient(
+    180deg,
+    #060f26a6,
+    #0d142972 40%,
+    #080f24c9 80%,
+    #080e22da
+  );
+  backdrop-filter: blur(4px) saturate(90%);
+  font-variant-numeric: tabular-nums;
+}
+.deck.purple {
+  --tone: #d4adff;
+}
+.deck.blue {
+  --tone: #96dbff;
+}
+.deck.green {
+  --tone: #89f6d4;
+}
+.deckHead,
+.payTop,
+.marketTop,
+.agentRow,
+.gridLink,
+.shortcuts,
+.fills {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.deckHead > button:nth-child(2) {
+  font-size: 18px;
+  letter-spacing: -0.45px;
+  gap: 6px;
+}
+.deckHead img {
+  width: 39px;
+}
+.deckHead .round {
+  flex: none;
+  background: #ffffff0d;
+}
+.deckHead .icon,
+.deck .unitLine > .icon:last-child,
+.deck .gridLink .icon {
+  width: 17px;
+}
+.deckBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 15px;
+}
+.deckBody > * {
+  flex-shrink: 0;
+}
+.deckFoot,
+.deck .notice {
+  text-align: center;
+  color: #ccd6e8;
+  font-size: 11px;
+  letter-spacing: 0.2px;
+}
+.deck h2 {
+  font-size: 25px;
+  letter-spacing: -0.85px;
+}
+.deck small {
+  font-size: 13px;
+  color: var(--faint);
+  display: block;
+  font-weight: 430;
+  line-height: 1.4;
+}
+.deck button {
+  min-height: 42px;
+}
+.deck .deckCTA,
+.privateActions button {
+  width: 100%;
+  background: var(--tone);
+  color: #0c1729;
+  font-weight: 680;
+  font-size: 16px;
+  min-height: 54px;
+  border-radius: 18px;
+  box-shadow: 0 3px 26px color-mix(in srgb, var(--tone) 16%, transparent);
+}
+.deck .moduleLines {
+  border-block: 1px solid #e0ebff2b;
+}
+.deck .unitLine,
+.agentRow,
+.gridLink {
+  display: flex;
+  width: 100%;
+  gap: 14px;
+  text-align: left;
+  align-items: center;
+  padding: 15px 2px;
+  font-size: 16px;
+}
+.unitLine + .unitLine {
+  border-top: 1px solid #e0ebff26;
+}
+.unitLine > span,
+.agentRow > span,
+.gridLink > span {
+  flex: 1;
+}
+.deck .unitLine small,
+.agentRow small,
+.gridLink small {
+  margin-top: 3px;
+}
+.unitLine > svg,
+.unitLine > .icon:first-child,
+.agentRow > .icon {
+  color: var(--tone);
+  width: 30px;
+  flex: none;
+}
+.tinyTrusty {
+  width: 30px;
+}
+.toggle {
+  display: block;
+  width: 40px;
+  border-radius: 20px;
+  padding: 3px;
+  background: #596179;
+  flex: none;
+}
+.toggle:before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: white;
+  border-radius: 50%;
+}
+.toggle.on {
+  background: var(--tone);
+}
+.toggle.on:before {
+  margin-left: auto;
+  background: #182039;
+}
+.deck .recipient,
+.deck .agentToggle,
+.address {
+  border: 1px solid #fff3;
+  background: #10193470;
+  border-radius: 30px;
+  padding: 5px 12px;
+  font-size: 14px;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  background: #fbb77e30;
+  color: var(--tone);
+  border-radius: 50%;
+}
+.sum,
+.maskSum {
+  text-align: center;
+  color: var(--tone);
+  font-weight: 600;
+}
+.sum strong,
+.vault strong,
+.maskSum button {
+  font-size: clamp(36px, 12cqw, 54px);
+  letter-spacing: -2px;
+  color: white;
+  font-weight: 650;
+}
+#payAmount {
+  font-size: clamp(26px, min(12cqw, 69cqw / var(--digits, 5)), 54px);
+}
+.digits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px 8px;
+}
+.digits button {
+  font-size: 24px;
+  font-weight: 500;
+  background: linear-gradient(120deg, #29355278, #1012295c);
+  border: 1px solid #f6faff2e;
+  min-height: clamp(44px, 6.6dvh, 61px);
+  border-radius: 18px;
+}
+.digits button:active {
+  background: #ffd09a55;
+}
+.sr {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.deck.purple {
+  background: linear-gradient(#0b102b88, #10112c9c 45%, #110d24e8);
+}
+.marketTop h2 {
+  font-size: clamp(19px, 6.1cqw, 27px);
+  margin-top: 3px;
+}
+.marketTop em {
+  font-size: 13px;
+  font-style: normal;
+  letter-spacing: 0;
+}
+.periods {
+  display: flex;
+  gap: 2px;
+}
+.periods button {
+  width: 34px;
+  font-size: 12px;
+  color: #eee5ff;
+  border-radius: 12px;
+}
+.periods .chosen {
+  background: #c998ff38;
+  color: #f3dbff;
+}
+.market {
+  width: 100%;
+  display: block;
+  font-size: 11px;
+}
+.chartWrap {
+  background: #07112669;
+  border-block: 1px solid #ffffff20;
+  padding: 14px 5.6% 16px;
+  margin-inline: -6.31%;
+}
+.fills {
+  font-size: 12px;
+  margin-top: 16px;
+  font-weight: 600;
+}
+.buy {
+  color: #72f8d1;
+}
+.sell {
+  color: #ff98ac;
+}
+.deck .agentRow,
+.deck .gridLink {
+  padding: 6px 0;
+  font-weight: 630;
+}
+.deck .gridLink {
+  border-top: 1px solid #ffffff36;
+  padding-top: 16px;
+}
+.agentRow .icon {
+  height: 31px;
+}
+.deck .agentToggle {
+  font-size: 13px;
+  gap: 5px;
+  padding: 4px 11px;
+  color: var(--tone);
+}
+.agentToggle svg {
+  width: 16px;
+}
+.shortcuts button {
+  color: var(--faint);
+  font-size: 13px;
+}
+.shortcuts .icon {
+  width: 15px;
+}
+.vault,
+.maskSum {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+.holo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 90%;
+  height: clamp(140px, 23dvh, 235px);
+  margin-bottom: 12px;
+}
+.holo img {
+  position: absolute;
+  width: 66%;
+  height: 98%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 24px #68c9ff63);
+}
+.holo i {
+  position: absolute;
+  width: 95%;
+  height: 40%;
+  border-radius: 50%;
+  border: 1px solid #95e6ff88;
+  transform: rotate(-14deg);
+  box-shadow: 0 0 18px #68d8ff22;
+}
+.holo i:nth-child(2) {
+  transform: rotate(14deg);
+  border-style: dashed;
+}
+.holo i:nth-child(3) {
+  width: 86%;
+  height: 16%;
+  bottom: -2%;
+  transform: none;
+  box-shadow: inset 0 0 22px #3bc9ff66;
+}
+.address {
+  align-self: center;
+  color: var(--tone);
+}
+.privacyHero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(140px, 23dvh, 220px);
+}
+.waves {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  filter: drop-shadow(0 0 6px #57f8d866);
+}
+.lock {
+  position: relative;
+  background: radial-gradient(#0a423b, #0a293bb3);
+  width: 74px;
+  height: 74px;
+  border: 1px solid var(--tone);
+  box-shadow: 0 0 30px #65ffe86b;
+  border-radius: 50%;
+  color: var(--tone);
+}
+.lock svg {
+  width: 32px;
+  height: 32px;
+}
+.maskSum button {
+  gap: 14px;
+  letter-spacing: 1px;
+}
+.maskSum svg {
+  color: var(--tone);
+}
+.privateActions {
+  display: flex;
+  gap: 12px;
+}
+.privateActions button:first-child {
+  background: #0c272f88;
+  color: var(--tone);
+  border: 1px solid #89f6d499;
+}
+.deck .notice {
+  font-size: 12px;
+}
+@media (max-height: 750px), (max-width: 360px) {
+  .deck,
+  .deckBody {
+    gap: 10px;
+  }
+  .deck {
+    padding-block: 12px;
+  }
+  .deck .unitLine {
+    padding: 10px 0;
+    gap: 9px;
+    font-size: 15px;
+  }
+  .deck small {
+    font-size: 12px;
+  }
+  .deck .deckCTA,
+  .privateActions button {
+    min-height: 46px;
+  }
+  .deck .digits button {
+    min-height: 42px;
+  }
+  .market {
+    max-height: 165px;
+  }
+  .chartWrap {
+    padding-block: 9px;
+  }
+  .fills {
+    margin-top: 8px;
+  }
+  .agentRow {
+    gap: 7px;
+    font-size: 14px;
+  }
+  .deckHead > button:nth-child(2) {
+    font-size: 16px;
+  }
+  .deck h2 {
+    font-size: 20px;
+  }
+  .deck .periods button {
+    width: 30px;
+  }
+  .holo,
+  .privacyHero {
+    height: 138px;
+  }
+}
+.deck.signReview {
+  --tone: #ffafa2;
+  --danger: #ff988a;
+  background: linear-gradient(
+    #07112bd6,
+    #0c143484 39%,
+    #2d0e20a1 64%,
+    #0b0d23f7 92%
+  );
+  gap: 12px;
+  padding-inline: 5.2%;
+  backdrop-filter: blur(5px);
+}
+.reviewHead,
+.payloadHeading,
+.signedPayload > span,
+.verdictTitle,
+.drainFlow,
+.blockFoot strong {
+  display: flex;
+  align-items: center;
+}
+.reviewHead {
+  font-size: 18px;
+  font-weight: 650;
+  gap: 9px;
+  letter-spacing: -0.4px;
+}
+.reviewHead svg {
+  color: #a9e7ff;
+}
+.reviewHead span {
+  margin-left: auto;
+  border: 1px solid #d2e8ff40;
+  padding: 4px 11px;
+  border-radius: 18px;
+  font-size: 12px;
+  color: #ccdcf2;
+  letter-spacing: 0;
+}
+.requestBody {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  flex: 1;
+  gap: 14px;
+}
+.origin h2 {
+  font-size: 26px;
+  margin-top: 3px;
+}
+.signedPayload {
+  display: grid;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
+  justify-content: stretch;
+  border-block: 1px solid #d9edff40;
+  padding: 13px 0;
+}
+.signedPayload > span {
+  justify-content: space-between;
+  font-size: 13px;
+  color: #d0dcef;
+  font-weight: 450;
+}
+.signedPayload > span.payloadHeading {
+  font-size: 16px;
+  color: white;
+  font-weight: 650;
+  margin-bottom: 2px;
+}
+.signedPayload .icon {
+  width: 17px;
+}
+.signedPayload code,
+.signedPayload b {
+  color: white;
+  font-weight: 550;
+}
+.trustyVerdict {
+  position: relative;
+  border: 1px solid #ffac9578;
+  background: linear-gradient(145deg, #42192c9c, #120e25c7);
+  border-radius: 24px;
+  padding: 17px;
+  box-shadow:
+    inset 0 1px #ffd4c72e,
+    0 4px 25px #31001830;
+}
+.verdictTitle {
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.scanner {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  background: #ff6a5021;
+  border: 1px dashed #ffa8979e;
+  border-radius: 50%;
+}
+.scanner img {
+  width: 88%;
+  filter: drop-shadow(0 0 10px #ff958780);
+}
+.verdictTitle h2 {
+  color: var(--danger);
+  font-size: 23px;
+  line-height: 1.2;
+  margin-top: 3px;
+}
+.verdictTitle small {
+  color: #ffe5e0;
+}
+.trustyVerdict p {
+  font-size: 14px;
+  line-height: 1.48;
+  color: #fff3ef;
+}
+.flowTitle {
+  margin-top: 15px;
+  font-size: 12px;
+  color: #e8c5c3;
+}
+.drainFlow {
+  justify-content: space-between;
+  margin: 6px 0 13px;
+  padding: 12px 0;
+  border-block: 1px solid #ffc8c333;
+  font-size: 13px;
+}
+.drainFlow small {
+  font-size: 11px;
+  margin-top: 3px;
+  color: #dacbd6;
+}
+.drainFlow .icon {
+  width: 18px;
+  color: var(--danger);
+}
+.drainFlow > div:last-child {
+  color: var(--danger);
+  text-align: right;
+}
+.drainFlow > div:nth-child(3) {
+  text-align: center;
+}
+.blockFoot {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.blockFoot strong {
+  justify-content: center;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--tone);
+}
+.blockFoot svg {
+  width: 17px;
+  height: 17px;
+}
+.blockFoot small {
+  font-size: 11px;
+}
+.signData dd {
+  margin: 3px 0 10px;
+  overflow-wrap: anywhere;
+  font: 13px/1.4 monospace;
+}
+.signData dt {
+  font-size: 13px;
+  color: var(--ice);
+}
+.signData small {
+  display: block;
+  margin-bottom: 16px;
+}
+@media (max-height: 760px), (max-width: 360px) {
+  .deck.signReview,
+  .requestBody,
+  .blockFoot {
+    gap: 8px;
+  }
+  .origin h2 {
+    font-size: 21px;
+  }
+  .signedPayload {
+    padding: 8px 0;
+    gap: 4px;
+  }
+  .trustyVerdict {
+    padding: 12px;
+  }
+  .trustyVerdict p {
+    font-size: 13px;
+    line-height: 1.38;
+  }
+  .scanner {
+    width: 45px;
+    height: 45px;
+  }
+  .verdictTitle {
+    gap: 9px;
+    margin-bottom: 7px;
+  }
+  .verdictTitle h2 {
+    font-size: 19px;
+  }
+  .flowTitle {
+    margin-top: 8px;
+  }
+  .drainFlow {
+    font-size: 12px;
+    padding: 7px 0;
+    margin: 4px 0 8px;
+  }
+  .drainFlow .icon {
+    width: 14px;
+  }
+}
+.deck.purple .deckBody {
+  gap: 10px;
+}
+.purple .chartWrap {
+  padding-block: 9px 12px;
+  background: #080f26a6;
+}
+.purple .market {
+  max-height: 25dvh;
+}
+.purple .marketTop h2 {
+  font-size: clamp(19px, 6cqw, 26px);
+}
+.botRow,
+.botDetails {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+}
+.botRow {
+  border-radius: 14px;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+}
+.botRow[aria-pressed="true"] {
+  background: #0d203a75;
+  border-color: color-mix(in srgb, var(--lineColor) 44%, transparent);
+}
+.botRow b {
+  color: var(--lineColor);
+  font-size: 14px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lineColor) 14%, #10112c);
+  width: 30px;
+  line-height: 30px;
+  text-align: center;
+}
+.botRow span {
+  flex: 1;
+}
+.botRow strong {
+  font-size: 17px;
+  color: var(--lineColor);
+  letter-spacing: -0.4px;
+}
+.botRow .icon,
+.botDetails .icon {
+  width: 15px;
+  color: #dbdaff;
+}
+.botRow[aria-pressed="true"] .icon {
+  color: var(--lineColor);
+}
+.deck .backtest:disabled {
+  cursor: default;
+  opacity: 1;
+  transform: none;
+}
+.botDetails {
+  flex: 1;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.botDetails small {
+  font-size: 12px;
+}
+.purple .shortcuts {
+  border-top: 1px solid #ffffff33;
+}
+@media (max-height: 750px), (max-width: 360px) {
+  .purple .market {
+    max-height: 22dvh;
+  }
+  .purple .botRow {
+    padding: 4px 6px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .purple .agentRow {
+    padding: 0;
+  }
+  .purple .deckBody {
+    gap: 6px;
+  }
+  .purple .chartWrap {
+    padding-block: 6px;
+  }
+  .purple .marketTop h2 {
+    font-size: 19px;
+  }
+  .purple .shortcuts button {
+    font-size: 12px;
+  }
+  .botDetails {
+    font-size: 13px;
+  }
+}
+.purple .chartWrap {
+  background: linear-gradient(160deg, #08152ce8, #0e1129da);
+  padding: 10px 2.5% 9px;
+}
+.purple .market {
+  height: clamp(165px, 26dvh, 265px);
+  max-height: none;
+  font-size: 11.5px;
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+}
+.ohlc,
+.chartKey {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-inline: 2%;
+  font-size: 11px;
+  color: #aebfdb;
+  line-height: 1.5;
+}
+.ohlc b {
+  color: #e1ecff;
+  font-weight: 600;
+}
+.ohlc > b {
+  color: #b6a6ed;
+}
+.chartKey {
+  margin-top: 4px;
+}
+.purple .marketTop em {
+  letter-spacing: 0;
+}
+@media (max-height: 750px), (max-width: 360px) {
+  .purple .market {
+    height: clamp(150px, 24dvh, 185px);
+  }
+  .purple .chartWrap {
+    padding-block: 6px;
+  }
+  .ohlc,
+  .chartKey {
+    font-size: 10px;
+  }
+  .purple .marketTop em {
+    font-size: 11px;
+  }
+}
+@media (max-height: 700px) {
+  .deck.purple {
+    gap: 5px;
+    padding-block: 8px;
+  }
+  .purple .shortcuts button {
+    min-height: 36px;
+  }
+  .purple .chartKey {
+    margin-top: 1px;
+  }
+  .purple .market {
+    height: 23dvh;
+  }
+  .purple .botDetails small {
+    font-size: 11px;
+  }
+}

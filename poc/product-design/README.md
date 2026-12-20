@@ -8,6 +8,10 @@ Imagine landing on a quiet planet. Trusty waves. You tap the little robot, choos
 
 This walkthrough explores the experience on a phone, desktop, or browser extension. The screens are wireframes. The [migration experiment in PR #1](https://github.com/trustless-ai/Trusty-Wallet/pull/1) defines the technical checks for moving assets and exercising a forgotten allowance later.
 
+## Try the mobile prototype
+
+[See the interactive prototype and screenshots](mobile/README.md). Open `mobile/index.html` locally to explore four AA Pods and a simulated signature check.
+
 ## What is an AA Pod?
 
 > An AA Pod is a customizable smart contract account built with account abstraction (AA). It has its own address, assets, and rules. You choose which features, called Units, to add.
