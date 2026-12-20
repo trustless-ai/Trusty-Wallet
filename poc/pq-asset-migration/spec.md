@@ -61,6 +61,29 @@ Use the same signed permit on two fresh local copies of T with controlled block 
 
 The deadline limits when the permit can be used. An allowance already granted at D persists at D+1. Evaluate executability at T using T's own timestamp and state. Without independent evidence, report the signing time as **UNVERIFIABLE**.
 
+### Can Alice use a forgotten allowance after migration?
+
+**Proposed additional case · Post-migration entitlement recovery**
+
+Months after moving her assets to B, Alice remembers that Bob (C) had authorized A to spend 100 tokens. Can she still collect them into B without using A's old ECDSA key? This case tests whether the ERC-8373 binding established before migration actually informs a later authorization decision.
+
+**Before migration.** On a separate fixture, give C 100 test tokens and have C call `approve(A, 100)` in token units. This is an allowance **from C to A**, distinct from the existing allowance from A to S. The tokens still belong to C, who can revoke the allowance. Exclude them from A's migration inventory. Run steps 1–5 without using or transferring this allowance.
+
+**After migration.** Starting from a fresh copy of T, transition A to claim-capable code at its original address with ECDSA transaction origination disabled. For example, on a development chain implementing [EIP-8298](https://eips.ethereum.org/EIPS/eip-8298), install that code at A and wait for it to take effect. Record the resulting code and state. EIP-7702 delegation alone leaves the old key active. If this transition is simulated, label it and report protocol-level retirement as **UNVERIFIABLE**.
+
+**At a later checkpoint R**, record the pre-claim state and keep K unchanged and valid for the baseline case. C still holds 100 tokens, `allowance(C, A) = 100` and `allowance(C, B) = 0`.
+
+1. Alice uses K to sign a fresh claim identifying the chain, A, C, token, amount, destination B, nonce and expiry. A relayer can submit it without an ECDSA transaction from A.
+2. A's claim logic verifies the pre-migration ERC-8373 binding evidence under the pinned policy, including applicable changes through R. It checks the resolved key against B's installed key, the intended destination and the fresh authorization. Document how A authenticates the evidence and which checks run on-chain. The public binding alone grants no spending permission.
+3. A consumes the claim nonce and calls the token's `transferFrom(C, B, 100)` in token units. The token sees A as spender. Record the receipt, balances and allowances. B receives the tokens directly.
+
+**Independent checks.** Report one verdict per claim, using fresh copies of R for the controls.
+
+- The pre-migration binding establishes K for A under the agreed policy at R. Report this separately from whether A enforces that result.
+- The authorized claim reduces C's balance and its allowance to A by 100, increases B's balance by 100 and leaves A's balance and C's allowance to B unchanged.
+- With the same valid K signature, missing or mismatched binding evidence prevents settlement. With valid binding evidence alone, settlement also fails.
+- A direct attempt by B to spend C's allowance fails. If C revokes the allowance before execution, a valid binding and claim cannot restore it.
+
 ## Open questions for reviewers
 
 - Which ERC-8373 revision, profile, anchor evidence and cutoff policy should both teams use? How should an independent verifier reproduce the mapping from A to K and from K to B's installed verifier?
