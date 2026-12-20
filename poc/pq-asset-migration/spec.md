@@ -73,9 +73,9 @@ A rejected payment establishes only that one path failed. Document which recover
 
 7. **Freeze the later claim state R.** Record the pre-claim state and keep K unchanged and valid for the baseline case. Bob still holds 100 tokens, `allowance(Bob, A) = 100` and `allowance(Bob, B) = 0`.
 
-8. **Authorize the claim.** Alice uses K to sign a fresh claim identifying the chain, A, Bob's address, token, amount, destination B, nonce and expiry. A relayer can submit it without an ECDSA transaction from A.
-9. **Check the binding and authorization.** A's claim logic verifies the pre-migration ERC-8373 binding evidence under the pinned policy, including applicable changes through R. It checks the resolved key against B's installed key, the intended destination and the fresh authorization. Document how A authenticates the evidence and which checks run on-chain. The public binding alone grants no spending permission.
-10. **Settle the claim.** A consumes the claim nonce and calls the token's `transferFrom(Bob, B, 100)` in token units. The token sees A as spender. Record the receipt, balances and allowances. B receives the tokens directly.
+8. **Authorize the claim.** Alice uses K to sign a fresh claim identifying the chain, A, Bob's address, token, amount, destination B, the `content_address` of A's in-force ERC-8373 binding, a claim nonce scoped to that binding at A, and expiry. A relayer can submit it without an ECDSA transaction from A.
+9. **Check the binding and authorization.** A's claim logic verifies the pre-migration ERC-8373 binding evidence under the pinned policy, including applicable changes through R. It checks the resolved key against B's installed key, the intended destination and the fresh authorization. Document how A authenticates the evidence and which checks run on-chain. The public binding alone grants no spending permission. At execution, A must match the signed binding identifier to its active binding. Record the update rule and the binding A actually used separately from the independent finding at R.
+10. **Settle the claim.** A consumes the claim nonce for that binding and calls the token's `transferFrom(Bob, B, 100)` in token units. The token sees A as spender. Record the receipt, balances and allowances. B receives the tokens directly.
 
 ## What must hold at R and after settlement?
 
@@ -95,6 +95,24 @@ The account verifier may be a mock for the first run. Label the binding and acco
 ### Second genesis (known-answer control)
 
 Once A has a binding tip, submit a second genesis for A using the legacy key and a different PQ key. The claim “the second genesis supersedes the existing binding at T” should be **REFUTED**. Check B's unchanged authority separately. The expected result is public. Report independent reproduction of this control separately from blind findings.
+
+### Does A enforce the claim nonce and binding? (known-answer control)
+
+Start from R, the pre-claim snapshot. Complete steps 8–10 once with claim nonce `q`. From that **post-settlement** state, restore Bob's balance to 100 from a separate fixture account and have Bob approve A for 100 again. Preserve A's code and storage, including the consumed `q`, and B's balance of 200. Save this restored state.
+
+Run each row on its own copy of the restored state. Keep the active binding, key K, original expiry and all other claim fields fixed except as shown. Use the same block timestamp before expiry and a fresh relayer transaction for each row. K signs each new claim. Both new claims use the same next unused nonce.
+
+| Signed claim | Required result at A | Bob balance | `allowance(Bob, A)` | B balance |
+| --- | --- | --- | --- | --- |
+| Original claim, byte for byte | Reject consumed `q` | 100 | 100 | 200 |
+| Active binding, next nonce | Consume the new nonce and settle once | 0 | 0 | 300 |
+| Different binding identifier, next nonce | Reject the binding mismatch | 100 | 100 | 200 |
+
+For the third row, replace the second row's `content_address` with a different, well-formed value and sign again with K. Keep the supplied binding evidence unchanged.
+
+Record the signed bytes, receipts, nonce state before and after, and a trace or equivalent evidence of the decisive check at A. Each rejection must leave A's claim nonce state unchanged. A's token balance and `allowance(Bob, B)` remain zero in all three rows. An unexplained revert leaves the reason **UNVERIFIABLE**.
+
+Report these public controls separately from blind findings. The first two rows implement [Federico's nonce proposal](https://github.com/trustless-ai/Trusty-Wallet/commit/13bc3c4121723504bc1704f1222020df32ca1c7a). The third tests [Echo's proposed binding check](https://github.com/trustless-ai/Trusty-Wallet/pull/1#issuecomment-7891376734) at a fixed binding. Rotation and revocation require separate evidence.
 
 ### Which key did B install?
 
@@ -128,6 +146,3 @@ The deadline limits when the permit can be used. An allowance already granted at
   - *Addition (Echo-Merlini, for the ERC-8373 authors):* in this POC A is a plain EOA, so the binding's subject names no registry and terminal records do not apply: its terminal history is empty by construction (*Where terminal records are anchored*). What limits the legacy key here is rotation and revocation. A rotation is signed by the predecessor's PQ key and a revocation by the revoked binding's PQ key (*Signature verification*, role table), so the ECDSA key alone can neither rotate nor revoke A's binding. A second genesis for A, anchored with the legacy key and a different PQ key, is refused once A has a tip (*Succession of ownership*; *Successor admission*, step 3, the chain rule applied at admission). Suggested attacker control: that second genesis, expected REFUTED by an 8373 verifier at T, with B's authority unchanged.
 - Should all teams run the outgoing permit control alongside the incoming allowance scenario, or keep it as a follow-up?
   - *Proposed (babyblueviper1):* include one outstanding ERC-2612 permit in the shared fixture, not a follow-up case. It is the cleanest shared instance of the rule this draft already states ("Record whether a permit is executable at T separately from when it was signed. Signing time can be unknown") and it is exactly the (2)/(3) boundary from today's damon thread (Merlini): a permit carries a nonce and deadline but no authenticated signing timestamp, so an unanchored permit's signing time is UNVERIFIABLE by construction, the same non-retroactivity posture `as_of()` already applies to bindings in `assets/erc-8373`. Report executability-at-T and signing-time-UNVERIFIABLE as two separate rows per the table above, never collapsed into one verdict. Pavlo's boundary case (block timestamp == deadline, still valid) attaches as a sub-case on the same fixture rather than a second one. Whether S's policy table (keep/revoke/require fresh authorization) invalidates the permit by deadline or nonce is a wallet-policy choice the fixture records, not something the observation needs to assume.
-
-- Step 10 consumes a claim nonce. What control actually demonstrates that, rather than just a second identical submission reverting for an unrelated reason (insufficient balance, already-zero allowance)?
-  - *Proposed (babyblueviper1):* restore Bob's balance and `allowance(Bob, A)` to 100 on a fresh copy of R, without resetting A's claim-nonce state (so the nonce used in step 10 stays marked consumed). Resubmit the exact original signed claim: it must revert on the nonce check, with the restored balance and allowance unchanged. Then sign a second claim for the same (chain, A, Bob, token, amount, B) with the next nonce and a fresh, unexpired deadline: it must succeed, moving the restored 100 to B and leaving Bob's allowance at 0. The two outcomes together are the control: a stale claim is rejected by the nonce, not by exhausted balance, and a fresh claim at the same binding and key still settles. This is the same shape as `payment_receipt`'s `retry_state` check in `/payment-receipt` (idempotency key over the authorization, not over the funds) -- a retry must be distinguishable from a resubmission before any claim nonce can be called a replay guard rather than a one-shot side effect of spending the allowance down to zero.
