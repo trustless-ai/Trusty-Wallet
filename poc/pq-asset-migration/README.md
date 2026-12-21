@@ -22,7 +22,7 @@ The shared timeline is **P < T < C < R**. At P, check the binding and installed 
 
 ## Reporting results
 
-Report the [second genesis control](spec.md#second-genesis-known-answer-control) separately. Its expected verdict is public, so it counts as independent reproduction only. Keep the answer keys for blind cases private until reveal.
+Report the [second genesis control](spec.md#second-genesis-known-answer-control) and the [re-funding control](spec.md#can-s-spend-when-a-receives-tokens-again-known-answer-control) separately from blind findings. Both have public expected results and count as independent reproduction only. Keep the answer keys for blind cases private until reveal.
 
 Use one verdict per claim. **VERIFIED** means the evidence establishes the claim within the stated scope. **REFUTED** means there is a reproducible counterexample. **UNVERIFIABLE** means the available evidence cannot settle it.
 

@@ -198,6 +198,23 @@ Use the same signed permit on two fresh local copies of T with controlled block 
 
 The deadline limits when the permit can be used. An allowance already granted at D persists at D+1. Evaluate executability at T using T's own timestamp and state. Without independent evidence, report the signing time as **UNVERIFIABLE**.
 
+### Can S spend when A receives tokens again? (known-answer control)
+
+An empty A can hide a live allowance. Run this public control separately from the blind findings and Bob's claim. Start from **each** D+1 state above, after recording the permit result. Check that A holds 0, B holds 100 and `allowance(B, S) = 0`. Use a fresh recipient X and a separate funded fixture account, both distinct from A, B, Bob and S.
+
+Run each row on a fresh copy. For the revoked row, have A call `approve(S, 0)` and confirm the allowance is zero **before** funding. For each funded row, transfer 1 token from the fixture account to A and verify that funding leaves both allowances unchanged. Issue no new spending grant. Have S call `transferFrom(source, X, 1)` in token units.
+
+| State before the call | Source | Expected result | A balance after | X gain | A's allowance to S after (permit at D / first submitted at D+1) |
+| --- | --- | --- | --- | --- | --- |
+| Empty A | A | Reject | 0 | 0 | 7 / 20 |
+| Funded A | A | Transfer | 0 | 1 | 6 / 19 |
+| Revoked, then funded A | A | Reject | 1 | 0 | 0 / 0 |
+| Funded A, attempt against B | B | Reject | 1 | 0 | 7 / 20 |
+
+Record setup and call receipts, return data or revert, token logs and pre/post balances, allowances and `nonces(A)`. B must retain 100 with zero allowance to S. The permit nonce must stay at its D+1 value. On rejection (revert or `false`), require unchanged token state. Confirm success by the transfer and balance changes. An unexplained failure leaves its cause **UNVERIFIABLE**.
+
+Report S's ability to spend from A separately from access to B. Compare each finding with the declared permission policy. The revocation row tests this allowance after D, when the fixture permit has expired. It makes no claim about other outstanding permits or retirement of A's key.
+
 ## Open questions for reviewers
 
 - What evidence of synchronization should other implementations supply if anchoring and installation are separate transactions?
