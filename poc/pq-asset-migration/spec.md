@@ -43,6 +43,31 @@ Provide chain ID, block number, hash and timestamp for P, T and R, plus the exac
 
 If B uses a key commitment, freeze its hash function, algorithm identifier, byte encoding, field order and a test vector before the run. At P, compare the independently recomputed commitment byte for byte with the supplied value. Separately verify that B actually stores and enforces it using the deployed code, configuration and state at P.
 
+### Round 1 events and checkpoints
+
+Use these shared event signatures for the POC. They describe local wallet actions. The ERC-8373 anchor retains its own event format.
+
+```solidity
+// Emitted by A, including when running delegated code.
+event BindingInitialized(bytes32 indexed bindingId, bytes32 keyCommitment);
+event BindingRotated(bytes32 indexed previousId, bytes32 indexed bindingId, bytes32 keyCommitment);
+event BindingRevoked(bytes32 indexed bindingId, bytes32 indexed revocationId);
+event ClaimExecuted(bytes32 indexed bindingId, uint256 indexed nonce, address indexed target, bytes32 payloadHash);
+
+// Emitted by the factory.
+event PodCreated(address indexed account, address indexed pod, bytes32 indexed bindingId, bytes32 keyCommitment);
+```
+
+Emit one event per successful transition. Binding and revocation IDs are the 32 raw bytes of the corresponding ERC-8373 statement's `content_address`. Freeze the algorithm-aware commitment encoding and test vector for both A and the factory. The evidence bundle must map each ID to its statement and each commitment to its algorithm and public key.
+
+- **Initialization and updates.** A emits `BindingInitialized` after installing the verified binding. A rotation links the previous and new IDs after updating the commitment. Revocation identifies the affected binding and the revocation statement after disabling that binding. Record both the anchor position and the local update position, even if they differ.
+- **P.** The factory emits `PodCreated(A, B, bindingId, keyCommitment)` after initializing B. Compare the reported values to A and B's actual state at P. If B uses a different internal representation, supply its decoding rule.
+- **T.** Reconcile the declared inventory against token `Transfer` logs, receipts and balances. A single transfer cannot establish completeness. Use `Approval` records and allowance reads for permissions.
+- **C.** Compare anchor timestamps with the configured cutoff. Crossing C requires no transaction or wallet event.
+- **R and settlement.** R is the pre-claim snapshot. Capture A's code, binding and nonce at R. After successful execution, A emits `ClaimExecuted` with the binding ID and nonce consumed, the call target and `keccak256` of the exact signed execution payload bytes before any signature wrapper. Supply those bytes. For the allowance case the target is the token contract. Link the later receipt to R and verify the token transfer and post-settlement state separately. Use that state for the replay control.
+
+Collect logs from the declared emitters from deployment (A's first initialization for its local events) through R, then append the execution receipts for each test branch separately. Record chain ID, block hash and number, transaction hash and index, log index and emitter. Replay in block, transaction and log order. Compare local events with storage and independently resolved anchor history at each checkpoint. Report gaps or divergence explicitly. For reverted calls, use the failed receipt and trace or equivalent evidence. Reverted logs do not persist.
+
 ## Migration flow
 
 1. **Bind the key.** Anchor an [ERC-8373](https://eips.ethereum.org/EIPS/eip-8373) binding between A's signing identity and K. Record how the classical key maps to A. Pin the ERC revision, binding profile, anchor and verification policy. Verify proof of possession and resolve the applicable binding before provisioning B. Stop if the binding is ambiguous, invalid or cannot be established. The anchoring transaction is the classical proof of possession, so A's own ECDSA key sends it (`tx.from` is A), directly rather than through a relayer or bundler, and before the delegation in step 2. Verifiers check the sender; the genesis binding is also signed by K (ERC-8373, *Anchoring and proof-of-possession*).
