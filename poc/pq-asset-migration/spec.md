@@ -4,7 +4,7 @@
 
 Alice moves her known assets from account A to a post-quantum (PQ) Pod B. Months later, she remembers that Bob had approved A to spend 100 of his tokens. By then, A can no longer originate ECDSA transactions. Can Alice use the binding she established before migration and a fresh PQ signature to collect those tokens into B?
 
-The experiment ends when we can explain both why the later claim succeeds and why it fails without valid binding evidence. Only Alice's PQ key should control B throughout.
+A supports general-purpose calls authorized by Alice's PQ key. The first exercise uses an ERC-20 allowance because the token must see A as the spender. Future calls could exercise other rights tied to A's address. B remains under its own PQ authorization throughout.
 
 This draft defines one migration scenario for the [blind exercise](README.md). Implementations can use different factories, account contracts and signature verifiers. They share the same starting conditions, authorization rules and observable outcomes.
 
@@ -29,7 +29,7 @@ Use [ERC-8373 at 6c3989e3](https://github.com/ethereum/ERCs/blob/6c3989e32c3ece7
 | C | The verifier's cutoff for classical-only artifacts. This timestamp does not change A's protocol permissions. |
 | R | A's legacy transaction origination is disabled and Alice is about to claim the forgotten allowance. |
 
-At P, T and R independently evaluate the claim “ERC-8373 accepts K for statements by A at this point.” Use only the history through that position. Record the profile, C, holder date H if applicable, finality rule, checkpoint and verdict. Apply any earlier effective holder cutoff under v2. Keep B's actual authority and A's claim execution as separate findings.
+At P, T and R, independently resolve A's binding history through that position for an artifact anchored at the checkpoint timestamp. Report the binding state, governing `content_address` and `pq_pubkey` where available, profile, C, holder date H if applicable, effective cutoff `C_eff`, finality rule and checkpoint. For an in-force binding, state whether a classical-only artifact is acceptable (before `C_eff`) or a valid PQ companion is required (at or after it). Compare the result with A's stored binding separately. A's execution policy always requires a fresh PQ authorization for this call path, even before the cutoff.
 
 ### Finality and stage ordering
 
@@ -39,19 +39,19 @@ At P, T and R independently evaluate the claim “ERC-8373 accepts K for stateme
 
 ### Evidence for independent verification
 
-Provide chain ID, block number, hash and timestamp for P, T and R, plus the exact transaction boundary for P. For every genesis, rotation or revocation anchored through R, supply the exact `JCS(statement)` bytes, raw anchoring transaction, receipt, block header, applicable signatures and `(chainId, blockNumber, transactionIndex, logIndex)`. Include the history needed to check completeness. Identify missing evidence and mark affected claims **UNVERIFIABLE**.
+Provide chain ID, block number, hash and timestamp for P, T and R, plus the exact transaction boundary for P. For every genesis, rotation or revocation anchored through R, supply the exact `JCS(statement)` bytes, raw anchoring transaction, receipt, block header, applicable signatures and `(chainId, blockNumber, transactionIndex, logIndex)`. Freeze the anchor contract, deployment block and event signature for each fixture. Supply all matching logs from deployment through R and enough chain data for independent replay, or designate a pinned, replayable local history as authoritative for that fixture. If coverage is incomplete, qualify results as applying only to the supplied statements. Identify missing evidence and mark affected claims **UNVERIFIABLE**.
 
 If B uses a key commitment, freeze its hash function, algorithm identifier, byte encoding, field order and a test vector before the run. At P, compare the independently recomputed commitment byte for byte with the supplied value. Separately verify that B actually stores and enforces it using the deployed code, configuration and state at P.
 
 ## Migration flow
 
 1. **Bind the key.** Anchor an [ERC-8373](https://eips.ethereum.org/EIPS/eip-8373) binding between A's signing identity and K. Record how the classical key maps to A. Pin the ERC revision, binding profile, anchor and verification policy. Verify proof of possession and resolve the applicable binding before provisioning B. Stop if the binding is ambiguous, invalid or cannot be established. The anchoring transaction is the classical proof of possession, so A's own ECDSA key sends it (`tx.from` is A), directly rather than through a relayer or bundler, and before the delegation in step 2. Verifiers check the sender; the genesis binding is also signed by K (ERC-8373, *Anchoring and proof-of-possession*).
-2. **Enable smart account behavior at A.** Alice authorizes an [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702) delegation to wallet code. A keeps its address and its original ECDSA authority. Record the delegation target and code hash.
+2. **Initialize A while its legacy key is trusted.** Alice authorizes [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702) delegation to wallet code. After step 1 succeeds, authenticate the initialization and pin the verified binding ID (`sha256(JCS(statement))`), algorithm and PQ public-key commitment in A's own storage. Prevent reinitialization through the delegated code. Record the delegation target, code hash, commitment encoding, initial state and who verified the binding. Ordinary delegation still leaves A's ECDSA authority active.
 3. **Create the child Pod.** Through A, call a factory that deploys and initializes B atomically. B must use the same K identified in step 1 as its sole signing authority. Before funding B, independently compare the installed key and deployed logic with the intended configuration. Neither A nor the factory gets continuing control. A later change to A's delegation or binding alone must never change B's authority.
 4. **Move the assets.** Transfer the declared inventory from A to B. Record transaction receipts and balance changes. Mark a partial transfer as incomplete. Before retrying, reconcile the remaining amount against the original inventory.
 5. **Freeze the observation point.** Record a finalized block T by chain ID, block number and block hash after migration. Use a local snapshot for a development chain. Run each follow-up action on a fresh fork or copy of T so that one test cannot change another's result.
 
-ERC-8373 supplies evidence about the signing identity. B's account code enforces transaction authorization. At T, A may still originate ECDSA transactions. Step 6 changes that condition before the later claim. The security claim concerns control of B and the migrated assets.
+ERC-8373 supplies evidence about the signing identity. B's account code enforces transaction authorization. At T, A may still originate ECDSA transactions. Step 6 sets the assumptions for the later claim. The security claim concerns control of B and the migrated assets.
 
 ## What must hold at T?
 
@@ -69,21 +69,29 @@ A rejected payment establishes only that one path failed. Document which recover
 
 ## Continue the migration flow · Claim the forgotten allowance
 
-6. **Disable legacy transaction origination.** Starting from a fresh copy of T, transition A to claim-capable code at its original address with ECDSA transaction origination disabled. For example, on a development chain implementing [EIP-8298](https://eips.ethereum.org/EIPS/eip-8298), install that code at A and wait for it to take effect. Record the resulting code and state. EIP-7702 delegation alone leaves the old key active. If this transition is simulated, label it and report protocol-level retirement as **UNVERIFIABLE**.
+6. **Prepare the post-migration environment.** On a copy of T, preserve A's address, executor, binding and nonce state. For R, assume the legacy key can neither originate transactions from A nor authorize a new permit as A through plain `ecrecover`. Record how the fixture models these two independent assumptions. Round 1 does not test protocol enforcement of either restriction. Mark both as assumed and any claim of demonstrated protocol retirement as **UNVERIFIABLE**. Ordinary EIP-7702 delegation and cutoff C alone provide neither guarantee. See [EIP-8298](https://eips.ethereum.org/EIPS/eip-8298) and [EIP-8151](https://eips.ethereum.org/EIPS/eip-8151) for protocol context. Existing allowances and the separate permit control at T remain in scope.
 
 7. **Freeze the later claim state R.** Record the pre-claim state and keep K unchanged and valid for the baseline case. Bob still holds 100 tokens, `allowance(Bob, A) = 100` and `allowance(Bob, B) = 0`.
 
-8. **Authorize the claim.** Alice uses K to sign a fresh claim identifying the chain, A, Bob's address, token, amount, destination B, the `content_address` of A's in-force ERC-8373 binding, a claim nonce scoped to that binding at A, and expiry. A relayer can submit it without an ECDSA transaction from A.
-9. **Check the binding and authorization.** A's claim logic verifies the pre-migration ERC-8373 binding evidence under the pinned policy, including applicable changes through R. It checks the resolved key against B's installed key, the intended destination and the fresh authorization. Document how A authenticates the evidence and which checks run on-chain. The public binding alone grants no spending permission. At execution, A must match the signed binding identifier to its active binding. Record the update rule and the binding A actually used separately from the independent finding at R.
-10. **Settle the claim.** A consumes the claim nonce for that binding and calls the token's `transferFrom(Bob, B, 100)` in token units. The token sees A as spender. Record the receipt, balances and allowances. B receives the tokens directly.
+8. **Sign the call off-chain.** Alice signs the exact execution payload below with K. For this claim the target is the token, native value is zero and calldata encodes `transferFrom(Bob, B, 100)` in token units. Any relayer may submit the signed payload to A directly or forward it through B without changing it.
+9. **Verify at A.** A checks the signature on-chain against its active local key commitment and enforces the signed fields, including the current binding ID, nonce and expiry. Record the state used at execution separately from the independent ERC-8373 finding at R. A public binding or a call from B alone grants no authority.
+10. **Execute from A.** A consumes the binding-scoped nonce before the external call and performs the signed call as A. The token sees A as spender and transfers directly to B. Revert the operation, including nonce consumption, on a failed call. For this test token require a successful transfer result and verify the actual balance changes separately.
+
+### General-purpose PQ execution at A
+
+Use a permit-style authorization for one ordinary EVM `CALL`. This is a wallet message distinct from an ERC-2612 token permit. Publish the precise encoding and a signed example. The signature covers the operation type and version, chain ID, executing address A, active binding ID, target, native value, exact calldata, nonce and expiry. Use an unambiguous encoding. Neither the relay route nor the submitter confers authority. Forwarding through B needs no access to B's assets or administrative functions.
+
+A checks its locally stored binding at execution. A rotation requires the predecessor PQ key's signature and a revocation requires the affected PQ key's signature. Authenticate the update against the current binding and apply it in order. Rotation replaces the active commitment and binding ID. Revocation disables execution under that binding. Neither operation changes B's own key automatically.
+
+Independent verifiers replay ERC-8373 off-chain and compare the governing binding with A's actual state. Document who relays updates, how delays are handled and what evidence establishes synchronization. A local check alone cannot establish that every anchored update reached A. Report any divergence explicitly, including changes between R and execution.
 
 ## What must hold at R and after settlement?
 
 Report one verdict per claim, using fresh copies of R for the controls. Include the evidence for A's code transition, the signed claim, the receipt and pre- and post-claim state.
 
-- At R, K is the accepted key for statements by A under the pinned ERC-8373 policy. Report this separately from whether A enforces that result.
+- For the baseline at R, the independently resolved binding and A's active ID and key commitment agree. Report the binding result, stored state and execution outcome separately.
 - The authorized claim reduces Bob's balance and its allowance to A by 100, increases B's balance from 100 to 200 and leaves A's balance and Bob's allowance to B unchanged.
-- With the same valid K signature, missing or mismatched binding evidence prevents settlement. With valid binding evidence alone, settlement also fails.
+- Missing or revoked local authorization, a mismatched binding ID, or a missing PQ signature prevents execution. Missing off-chain evidence limits the independent verdict even if a call succeeds.
 - A direct attempt by B to spend Bob's allowance fails. If Bob revokes the allowance before execution, a valid binding and claim cannot restore it.
 
 ## Signature scope
@@ -114,6 +122,10 @@ Record the signed bytes, receipts, nonce state before and after, and a trace or 
 
 Report these public controls separately from blind findings. The first two rows implement [Federico's nonce proposal](https://github.com/trustless-ai/Trusty-Wallet/commit/13bc3c4121723504bc1704f1222020df32ca1c7a). The third tests [Echo's proposed binding check](https://github.com/trustless-ai/Trusty-Wallet/pull/1#issuecomment-7891376734) at a fixed binding. Rotation and revocation require separate evidence.
 
+### Does the signed call survive a change in authority?
+
+On separate copies of R, sign a valid call and then apply a PQ-authorized rotation or revocation at A before submission. The unused, unexpired old call must fail in both cases. Also test a changed destination in the calldata without re-signing. Record the decisive check and unchanged balances and nonce. If both relay routes are supported, a successful direct submission must prevent replay through B and vice versa.
+
 ### Which key did B install?
 
 Include a checkpoint **P** in the evidence bundle after step 3 and before the first transfer to B. Provide a snapshot or enough data to replay that exact transaction boundary. At P, match the algorithm and public key from step 1 against B's active verifier code and configuration. If B stores a key commitment, specify how to recompute it.
@@ -135,7 +147,7 @@ The deadline limits when the permit can be used. An allowance already granted at
 
 ## Open questions for reviewers
 
-- How should A authenticate the ERC-8373 result at R before executing the claim? Which evidence should the independent verifier replay, and what trust assumptions does each implementation introduce?
+- How should implementations synchronize anchored rotations and revocations with A, and what should happen if an update has been anchored but has yet to reach A?
 
 - Do the round 1 rules above provide enough evidence to reproduce A → K and K → B? Which exact cutoff timestamp and commitment encoding should we freeze?
   - For the later claim, apply the same as-of rules at R and report the result separately from T.

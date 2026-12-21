@@ -2,9 +2,9 @@
 
 Alice migrates 100 tokens from A into her PQ-protected Pod B. Months later she remembers that Bob had also approved A to spend 100 of his tokens. A can no longer originate ECDSA transactions. Can Alice still collect those tokens into B?
 
-This is the shared scenario for our [Pod specification](spec.md). Teams independently implement the full flow, from ERC-8373 binding and EIP-7702 delegation through the factory deployment of B to the later claim. A uses the original allowance after checking the binding and a fresh PQ authorization. B receives the tokens.
+This is the shared scenario for our [Pod specification](spec.md). Teams independently implement the full flow, from ERC-8373 binding and EIP-7702 delegation through the factory deployment of B to the later claim. Alice signs a [general-purpose call](spec.md#general-purpose-pq-execution-at-a) off-chain. Anyone can relay it directly to A or through B. A checks its stored binding and the fresh PQ signature, then calls the token to transfer Bob's tokens into B.
 
-The shared timeline is **P < T < C < R**. At P, check the binding and installed key. At T, verify the migration and remaining permissions. C is the shared ERC-8373 cutoff. At R, verify the binding, A's authority to act and the resulting transfer. Repeat with missing or mismatched binding evidence. Label any simulated protocol transition or mock signature verification explicitly.
+The shared timeline is **P < T < C < R**. At P, check the binding and installed key. At T, verify the migration and remaining permissions. C is the shared ERC-8373 cutoff. At R, verify the binding, A's authority to act and the resulting transfer. Independently replay the binding history and compare it with A's stored state. At R, restrictions on legacy transaction origination and plain `ecrecover` permits for A are explicit assumptions outside round 1 verification. Label simulated transitions and mock verifiers.
 
 ## How to participate
 
