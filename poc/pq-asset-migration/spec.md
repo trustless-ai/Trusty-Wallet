@@ -160,6 +160,25 @@ Report these public controls separately from blind findings. The first two rows 
 
 On separate copies of R, sign a valid call and then apply a PQ-authorized rotation or revocation at A before submission. The unused, unexpired old call must fail in both cases. Also test a changed destination in the calldata without re-signing. Record the decisive check and unchanged balances and nonce. If both relay routes are supported, a successful direct submission must prevent replay through B and vice versa.
 
+### Which binding can authorize a call at execution?
+
+For a signed call through A, use the [binding in force](https://github.com/ethereum/ERCs/blob/6c3989e32c3ece7ba84730363a2611f4c25c0f16/ERCS/erc-8373.md#L184-L190) at execution. If A cannot establish that its local state reflects that binding, it must reject the call before consuming a claim nonce or calling the target. Round 1 may anchor and install updates atomically if the declared anchor mechanism enforces this for every accepted update. Installing a future rotation schedules the switch.
+
+**Scheduled rotation.** On a separate branch, anchor and install a valid K1 → K2 rotation before R. Choose an activation timestamp E (`activated_at`) with `R < E - 1` in Unix seconds. Prepare two calls for the same transfer, each signed by the corresponding key with its own binding ID and next unused nonce. Both calls must remain unexpired through E. Run each cell on a fresh copy of this branch's R snapshot.
+
+| Execution time | K1 call | K2 call |
+| --- | --- | --- |
+| E − 1 second | Settle once | Reject |
+| E | Reject | Settle once |
+
+**Synchronization gap.** On separate branches, delay installation or make the freshness check unavailable. Submit an otherwise valid K1 call while A cannot establish the effective binding. It must fail. Restore synchronization without changing balances, allowances or claim nonces and retry the same signed bytes before expiry.
+
+- If K1 remains in force, the retry settles once.
+- If K2 has taken over, reject the retry and accept a fresh K2 call.
+- If revocation has taken effect, reject the retry. Authority ends at the revocation anchor and never falls back to a predecessor.
+
+Anchor before R wherever A must originate a transaction. Label any simulated gap. Record the anchor, installation and execution positions, the effective key or its absence, and the decisive check. For each refusal, verify unchanged balances, allowances and claim nonces. Check B's key separately. Missing evidence of freshness leaves the independent synchronization verdict **UNVERIFIABLE**.
+
 ### Which key did B install?
 
 Include a checkpoint **P** in the evidence bundle after step 3 and before the first transfer to B. Provide a snapshot or enough data to replay that exact transaction boundary. At P, match the algorithm and public key from step 1 against B's active verifier code and configuration. If B stores a key commitment, specify how to recompute it.
@@ -181,7 +200,7 @@ The deadline limits when the permit can be used. An allowance already granted at
 
 ## Open questions for reviewers
 
-- How should implementations synchronize anchored rotations and revocations with A, and what should happen if an update has been anchored but has yet to reach A?
+- What evidence of synchronization should other implementations supply if anchoring and installation are separate transactions?
 
 - Do the round 1 rules above provide enough evidence to reproduce A → K and K → B? Which exact cutoff timestamp and commitment encoding should we freeze?
   - For the later claim, apply the same as-of rules at R and report the result separately from T.
