@@ -6,7 +6,8 @@
     "test": "node run.mjs",
     "start": "node run.mjs --keep",
     "replay": "node replay.mjs",
-    "inspect": "node replay.mjs --inspect"
+    "inspect": "node replay.mjs --inspect",
+    "regression": "node regression.mjs"
   },
   "engines": {
     "node": ">=22.13"

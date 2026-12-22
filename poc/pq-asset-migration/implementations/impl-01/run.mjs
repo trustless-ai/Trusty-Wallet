@@ -74,8 +74,8 @@ const logic = await deploy(owner, 'Account', anchor.target, factory.target, toke
 const a = new Contract(A, artifacts.Account.abi, provider);
 let b, B;
 const tokenData = (fn, args) => token.interface.encodeFunctionData(fn, args);
-function authorization(account, key, binding, data, nonce = 0, until = expiry) {
-  const c = { id: binding, target: token.target, value: 0, data, nonce, expiry: until };
+function authorization(account, key, binding, data, nonce = 0, until = expiry, target = token.target) {
+  const c = { id: binding, target, value: 0, data, nonce, expiry: until };
   const payload = AbiCoder.defaultAbiCoder().encode(
     ['string', 'uint256', 'address', 'bytes32', 'address', 'uint256', 'bytes', 'uint256', 'uint256'],
     ['Trusty.Call.v1', chainId, account, binding, c.target, c.value, data, nonce, until],
@@ -121,6 +121,7 @@ async function checkpoint(name, receipt) {
   await active(a, id, k1);
   await active(b, id, k1);
   assert.equal(await b.keys(), keys.target);
+  assert.equal(await b.token(), token.target);
   assert.equal(await anchor.genesis(A), id);
   assert.equal(await anchor.commitment(A), k1.commitment);
   const logs = await provider.getLogs({ address: anchor.target, fromBlock: 0, toBlock: header.number });
@@ -194,6 +195,7 @@ async function setup(outgoing = false) {
     actual = actual.slice(0, start * 2) + '0'.repeat(length * 2) + actual.slice((start + length) * 2);
   assert.equal(actual, runtime.object);
   assert.equal(await b.keys(), keys.target);
+  assert.equal(await b.token(), token.target);
   if (!outgoing) {
     await checkpoint('P', creation);
     await branch('K1 stays installed on B across pre-funding rotation', async () => {
@@ -310,6 +312,19 @@ await branch('B rejects legacy key and pays with K1', async () => {
   await call(relay, b, 'execute', pay);
   assert.equal(await token.balanceOf(X), 1n);
   assert.equal(await token.balanceOf(B), 99n);
+});
+await branch('ERC-721 transferFrom via A and B', async () => {
+  const nft = await deploy(owner, 'Collectible', A);
+  for (const [wallet, to] of [
+    [a, B],
+    [b, X],
+  ]) {
+    const from = wallet.target;
+    const data = nft.interface.encodeFunctionData('transferFrom', [from, to, 42]);
+    await call(relay, wallet, 'execute', authorization(from, k1, id, data, 0, expiry, nft.target));
+    assert.equal(await nft.ownerOf(42), to);
+    assert.equal(await wallet.next(id), 1n);
+  }
 });
 const original = claim();
 const digest = signed.at(-1).digest;
@@ -434,9 +449,13 @@ await branch('restore Bob without resetting the consumed nonce', async () => {
   });
 });
 await balances(0, 200, 0, 0, 0, 1);
-save('abi.json', Object.fromEntries(Object.entries(artifacts).map(([name, x]) => [name, x.abi])));
+const abiSha256 = save(
+  'abi.json',
+  Object.fromEntries(Object.entries(artifacts).map(([name, x]) => [name, x.abi])),
+);
 
 const bundleHash = save('run.json', {
+  abiSha256,
   chainId,
   C,
   client: await rpc('web3_clientVersion'),

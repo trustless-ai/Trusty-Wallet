@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.30;
 
+import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {ERC20Permit} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
+
+contract Collectible is ERC721 {
+    constructor(address holder) ERC721("Collectible", "NFT") {
+        _mint(holder, 42);
+    }
+}
 
 contract Token is ERC20Permit {
     constructor(address alice, address bob) ERC20("Fixture", "FIX") ERC20Permit("Fixture") {
@@ -119,12 +126,14 @@ struct Call {
 }
 
 abstract contract Executor {
+    Token public immutable token;
     MockKeys public immutable keys;
     mapping(bytes32 => uint256) public next;
     event ClaimExecuted(bytes32 indexed bindingId, uint256 indexed nonce, address indexed target, bytes32 payloadHash);
 
-    constructor(MockKeys verifier) {
+    constructor(MockKeys verifier, Token asset) {
         keys = verifier;
+        token = asset;
     }
     function active() public view virtual returns (bytes32, bytes32);
 
@@ -140,7 +149,12 @@ abstract contract Executor {
         next[id]++;
         (bool ok, bytes memory result) = c.target.call{value: c.value}(c.data);
         require(ok, "call failed");
-        if (bytes4(c.data) == ERC20.transferFrom.selector || bytes4(c.data) == ERC20.transfer.selector) {
+        // ERC-721 shares the transferFrom selector but returns no boolean.
+        // Only the configured inventory token has this return-value policy.
+        if (
+            c.target == address(token)
+                && (bytes4(c.data) == ERC20.transferFrom.selector || bytes4(c.data) == ERC20.transfer.selector)
+        ) {
             require(result.length == 32 && abi.decode(result, (bool)), "token failed");
         }
         emit ClaimExecuted(id, c.nonce, c.target, digest);
@@ -152,7 +166,7 @@ contract Pod is Executor {
     bytes32 public immutable initialId;
     bytes32 public immutable initialKey;
 
-    constructor(MockKeys verifier, bytes32 id, bytes32 key) Executor(verifier) {
+    constructor(MockKeys verifier, Token asset, bytes32 id, bytes32 key) Executor(verifier, asset) {
         initialId = id;
         initialKey = key;
     }
@@ -165,8 +179,8 @@ contract Pod is Executor {
 contract Factory {
     event PodCreated(address indexed account, address indexed pod, bytes32 indexed bindingId, bytes32 keyCommitment);
 
-    function create(MockKeys keys, bytes32 id, bytes32 key) external returns (Pod pod) {
-        pod = new Pod(keys, id, key);
+    function create(MockKeys keys, Token asset, bytes32 id, bytes32 key) external returns (Pod pod) {
+        pod = new Pod(keys, asset, id, key);
         emit PodCreated(msg.sender, address(pod), id, key);
     }
 }
@@ -174,7 +188,6 @@ contract Factory {
 // Delegated at A. One genesis, at most one scheduled rotation and one revocation.
 contract Account is Executor {
     GenesisAnchor public immutable anchor;
-    Token public immutable token;
     Factory public immutable factory;
     bytes32 public initialId;
     bytes32 public initialKey;
@@ -189,10 +202,9 @@ contract Account is Executor {
     event BindingRevoked(bytes32 indexed bindingId, bytes32 indexed revocationId);
     event UpdateAnchored(bytes32 indexed id);
 
-    constructor(GenesisAnchor registry, Factory maker, Token asset) Executor(registry.keys()) {
+    constructor(GenesisAnchor registry, Factory maker, Token asset) Executor(registry.keys(), asset) {
         anchor = registry;
         factory = maker;
-        token = asset;
     }
 
     function initialize() external {
@@ -215,14 +227,14 @@ contract Account is Executor {
         require(address(pod) == address(0), "created");
         (bytes32 id, bytes32 key) = active();
         require(id == initialId, "wrong genesis");
-        pod = factory.create(keys, id, key);
+        pod = factory.create(keys, token, id, key);
     }
 
     function migrate() external {
         require(!migrated && address(pod) != address(0), "not ready");
         active();
         (bytes32 id, bytes32 key) = pod.active();
-        require(id == initialId && key == initialKey && pod.keys() == keys, "bad pod");
+        require(id == initialId && key == initialKey && pod.keys() == keys && pod.token() == token, "bad pod");
         require(token.balanceOf(address(this)) == 100 && token.balanceOf(address(pod)) == 0, "inventory");
         migrated = true;
         require(token.transfer(address(pod), 100) && token.balanceOf(address(pod)) == 100, "transfer");

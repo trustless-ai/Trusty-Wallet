@@ -91,6 +91,15 @@ export async function launch(artifacts = {}) {
   const block = async (tag = 'latest') => rpc('eth_getBlockByNumber', tag, false);
   assert.equal(Number((await block()).timestamp), start);
   const history = [];
+  async function chainReceipt(hash) {
+    let receipt;
+    for (let i = 0; i < 100 && !receipt; i++) {
+      receipt = await rpc('eth_getTransactionReceipt', hash);
+      if (!receipt) await sleep(10);
+    }
+    assert(receipt, hash);
+    return receipt;
+  }
   async function send(w, tx, label, { at, fail, authorizationList } = {}) {
     const nonce = Number(await rpc('eth_getTransactionCount', w.address, 'latest'));
     const raw = await w.signTransaction({
@@ -106,12 +115,7 @@ export async function launch(artifacts = {}) {
     at ??= Number((await block()).timestamp) + 1;
     await rpc('evm_setNextBlockTimestamp', at);
     const hash = await rpc('eth_sendRawTransaction', raw);
-    let receipt;
-    for (let i = 0; i < 100 && !receipt; i++) {
-      receipt = await rpc('eth_getTransactionReceipt', hash);
-      if (!receipt) await sleep(10);
-    }
-    assert(receipt, label);
+    const receipt = await chainReceipt(hash);
     const header = await block(receipt.blockNumber);
     assert.equal(Number(header.timestamp), at);
     const row = { label, raw, receipt, header };
@@ -150,5 +154,5 @@ export async function launch(artifacts = {}) {
     history.push({ mine: at });
     assert.equal(Number((await block()).timestamp), at);
   }
-  return { url, close, provider, rpc, block, history, send, call, deploy, branch, mine };
+  return { url, close, chainReceipt, provider, rpc, block, history, send, call, deploy, branch, mine };
 }
